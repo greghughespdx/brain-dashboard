@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brain Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                },
+            },
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .status-pill {
+            transition: all 0.15s ease;
+        }
+        .entry-row:hover {
+            background-color: rgb(249 250 251);
+        }
+        .dark .entry-row:hover {
+            background-color: rgb(31 41 55);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen">
+    <div id="app" class="max-w-6xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="mb-8">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-semibold text-gray-900">Brain</h1>
+                    <p class="text-sm text-gray-500 mt-1">Ideas, observations, and captured thoughts</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="entryCount" class="text-sm text-gray-500"></span>
+                    <button onclick="refreshEntries()" class="p-2 rounded-lg hover:bg-gray-100 transition-colors" title="Refresh">
+                        <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Filters & Search -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
+            <div class="flex flex-col sm:flex-row gap-4">
+                <!-- Search -->
+                <div class="flex-1 relative">
+                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    <input
+                        type="text"
+                        id="searchInput"
+                        placeholder="Search entries..."
+                        class="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        onkeyup="handleSearch(event)"
+                    >
+                </div>
+
+                <!-- Status Filter -->
+                <div class="flex gap-2 flex-wrap">
+                    <button onclick="setStatusFilter('all')" data-status="all" class="status-filter-btn px-3 py-1.5 text-sm font-medium rounded-lg transition-colors bg-gray-100 text-gray-700 hover:bg-gray-200">
+                        All
+                    </button>
+                    <button onclick="setStatusFilter('inbox')" data-status="inbox" class="status-filter-btn px-3 py-1.5 text-sm font-medium rounded-lg transition-colors bg-gray-900 text-white">
+                        Inbox
+                    </button>
+                    <button onclick="setStatusFilter('triaged')" data-status="triaged" class="status-filter-btn px-3 py-1.5 text-sm font-medium rounded-lg transition-colors bg-gray-100 text-gray-700 hover:bg-gray-200">
+                        Triaged
+                    </button>
+                    <button onclick="setStatusFilter('developing')" data-status="developing" class="status-filter-btn px-3 py-1.5 text-sm font-medium rounded-lg transition-colors bg-gray-100 text-gray-700 hover:bg-gray-200">
+                        Developing
+                    </button>
+                    <button onclick="setStatusFilter('graduated')" data-status="graduated" class="status-filter-btn px-3 py-1.5 text-sm font-medium rounded-lg transition-colors bg-gray-100 text-gray-700 hover:bg-gray-200">
+                        Graduated
+                    </button>
+                    <button onclick="setStatusFilter('archived')" data-status="archived" class="status-filter-btn px-3 py-1.5 text-sm font-medium rounded-lg transition-colors bg-gray-100 text-gray-700 hover:bg-gray-200">
+                        Archived
+                    </button>
+                </div>
+            </div>
+
+            <!-- Domain Filter -->
+            <div class="mt-3 flex gap-2 flex-wrap" id="domainFilters">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+
+        <!-- Entry List -->
+        <div id="entryList" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <!-- Entries populated here -->
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingState" class="hidden text-center py-12">
+            <div class="inline-block w-6 h-6 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin"></div>
+            <p class="mt-2 text-sm text-gray-500">Loading entries...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden text-center py-12">
+            <svg class="mx-auto w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+            </svg>
+            <p class="mt-3 text-gray-500">No entries found</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="errorState" class="hidden text-center py-12">
+            <svg class="mx-auto w-12 h-12 text-red-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+            </svg>
+            <p class="mt-3 text-red-600" id="errorMessage">Failed to load entries</p>
+            <button onclick="refreshEntries()" class="mt-4 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium transition-colors">
+                Try Again
+            </button>
+        </div>
+    </div>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4" onclick="closeModal(event)">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col" onclick="event.stopPropagation()">
+            <!-- Header - stays fixed -->
+            <div class="px-6 py-4 border-b border-gray-100 flex-shrink-0">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="modalType" class="px-2 py-0.5 text-xs font-medium rounded-full"></span>
+                        <span id="modalDomain" class="px-2 py-0.5 text-xs font-medium rounded-full bg-gray-100 text-gray-600"></span>
+                        <span id="modalProject" class="px-2 py-0.5 text-xs font-medium rounded-full bg-emerald-100 text-emerald-700"></span>
+                        <span id="modalConfidence" class="text-xs text-gray-400"></span>
+                        <span id="modalSource" class="text-xs text-gray-400"></span>
+                        <span class="text-xs text-gray-400">•</span>
+                        <span id="modalDate" class="text-xs text-gray-400"></span>
+                    </div>
+                    <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors flex-shrink-0">
+                        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <!-- Scrollable content (body + footer together) -->
+            <div class="overflow-y-auto flex-1">
+                <!-- Body -->
+                <div class="p-6">
+                    <div class="mb-6">
+                        <div id="titleDisplaySection">
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">Title</h3>
+                                <button onclick="toggleTitleEdit()" class="p-1 rounded hover:bg-gray-100 transition-colors" title="Edit title">
+                                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                            <p id="modalTitle" class="text-gray-900 font-semibold text-lg"></p>
+                        </div>
+                        <div id="titleEditSection" class="hidden">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Title</h3>
+                            <input type="text" id="modalTitleInput" class="w-full text-gray-900 px-3 py-2 border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <div class="flex justify-end gap-2 mt-2">
+                                <button onclick="cancelTitleEdit()" class="px-3 py-1.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">Cancel</button>
+                                <button onclick="saveTitle()" class="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors">Save</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <div id="rawTextDisplaySection">
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">Raw Text</h3>
+                                <button onclick="toggleRawTextEdit()" class="p-1 rounded hover:bg-gray-100 transition-colors" title="Edit raw text">
+                                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                            <p id="modalRawText" class="text-gray-700 whitespace-pre-wrap leading-relaxed"></p>
+                        </div>
+                        <div id="rawTextEditSection" class="hidden">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Raw Text</h3>
+                            <textarea id="modalRawTextInput" class="w-full text-gray-700 px-3 py-2 border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[100px]" rows="4"></textarea>
+                            <div class="flex justify-end gap-2 mt-2">
+                                <button onclick="cancelRawTextEdit()" class="px-3 py-1.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">Cancel</button>
+                                <button onclick="saveRawText()" class="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors">Save</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Project</h3>
+                        <div class="flex items-center gap-2">
+                            <div class="flex-1 relative">
+                                <input type="text" id="projectSearchInput"
+                                       class="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                       placeholder="Search or type project name..."
+                                       onfocus="showProjectDropdown()"
+                                       oninput="filterProjects()"
+                                       onblur="handleProjectInputBlur(event)">
+                                <div id="projectDropdown" class="hidden absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                                    <!-- Options populated dynamically -->
+                                </div>
+                            </div>
+                            <button onclick="updateProject()" class="px-3 py-1.5 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                                Update
+                            </button>
+                        </div>
+                        <div id="newProjectFlag" class="hidden mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                </svg>
+                                <span class="text-xs text-amber-700">New project request - will be flagged for review</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="modalMeta" class="grid grid-cols-2 gap-4 mt-6 pt-4 border-t border-gray-100">
+                        <!-- Metadata populated here -->
+                    </div>
+                </div>
+                <!-- Footer -->
+                <div class="px-6 py-4 bg-gray-50 border-t border-gray-100">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">Change Status</span>
+                        <div class="flex gap-2" id="statusButtons">
+                            <!-- Status buttons populated here -->
+                        </div>
+                    </div>
+                    <div class="flex items-start justify-between mb-3 pt-3 border-t border-gray-200">
+                        <span class="text-xs font-medium text-gray-400 uppercase tracking-wider pt-1.5">Change Domain</span>
+                        <div class="flex gap-2 flex-wrap justify-end flex-1 ml-4" id="domainButtons">
+                            <!-- Domain buttons populated here -->
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-gray-200">
+                        <span class="text-xs font-medium text-red-400 uppercase tracking-wider">Danger Zone</span>
+                        <button onclick="deleteEntry()" class="px-3 py-1.5 text-sm font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+                            Delete Entry
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_BASE = 'https://n8n.gregslab.org/webhook';
+
+        // State
+        let currentStatusFilter = localStorage.getItem('brainDashboardStatusFilter') || 'inbox';
+        let currentDomainFilter = 'all';
+        let currentSearchQuery = '';
+        let entries = [];
+        let domains = new Set();
+        let projects = new Set();
+        let selectedEntry = null;
+        let searchTimeout = null;
+
+        // Status colors
+        const statusColors = {
+            inbox: { bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-200' },
+            triaged: { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-200' },
+            developing: { bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-200' },
+            graduated: { bg: 'bg-green-100', text: 'text-green-700', border: 'border-green-200' },
+            archived: { bg: 'bg-gray-100', text: 'text-gray-500', border: 'border-gray-200' }
+        };
+
+        // Type colors
+        const typeColors = {
+            idea: { bg: 'bg-indigo-100', text: 'text-indigo-700' },
+            task: { bg: 'bg-rose-100', text: 'text-rose-700' },
+            observation: { bg: 'bg-teal-100', text: 'text-teal-700' },
+            question: { bg: 'bg-orange-100', text: 'text-orange-700' },
+            reference: { bg: 'bg-cyan-100', text: 'text-cyan-700' }
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            // Restore filter UI state
+            updateStatusFilterUI();
+            fetchProjects();
+            refreshEntries();
+        });
+
+        // Fetch projects from API
+        async function fetchProjects() {
+            try {
+                const response = await fetch(`${API_BASE}/brain-projects`);
+                if (response.ok) {
+                    const projectList = await response.json();
+                    projectList.forEach(p => projects.add(p));
+                }
+            } catch (error) {
+                console.error('Failed to fetch projects:', error);
+            }
+        }
+
+        // Fetch entries
+        async function fetchEntries() {
+            showLoading(true);
+            hideError();
+
+            try {
+                let url;
+                if (currentSearchQuery) {
+                    url = `${API_BASE}/brain-search?q=${encodeURIComponent(currentSearchQuery)}`;
+                } else {
+                    url = `${API_BASE}/brain-list?limit=100`;
+                    if (currentStatusFilter !== 'all') {
+                        url += `&status=${currentStatusFilter}`;
+                    }
+                    if (currentDomainFilter !== 'all') {
+                        url += `&domain=${currentDomainFilter}`;
+                    }
+                }
+
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                entries = await response.json();
+
+                // Extract unique domains and projects
+                entries.forEach(e => {
+                    if (e.domain) domains.add(e.domain);
+                    if (e.project && e.project !== '__NEW_PROJECT_REQUEST__') projects.add(e.project);
+                });
+
+                renderDomainFilters();
+                renderEntries();
+                updateEntryCount();
+            } catch (error) {
+                console.error('Failed to fetch entries:', error);
+                showError(error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function refreshEntries() {
+            fetchEntries();
+        }
+
+        // Render functions
+        function renderEntries() {
+            const container = document.getElementById('entryList');
+            const emptyState = document.getElementById('emptyState');
+
+            // Filter entries client-side
+            let filtered = entries;
+
+            // Filter by status (always, to handle status changes in modal)
+            if (currentStatusFilter !== 'all') {
+                filtered = filtered.filter(e => e.status === currentStatusFilter);
+            }
+
+            // Filter by domain (for search + domain combo)
+            if (currentDomainFilter !== 'all') {
+                filtered = filtered.filter(e => e.domain === currentDomainFilter);
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            container.innerHTML = filtered.map((entry, index) => {
+                const statusStyle = statusColors[entry.status] || statusColors.inbox;
+                const typeStyle = typeColors[entry.type] || { bg: 'bg-gray-100', text: 'text-gray-600' };
+                const { relative: dateRelative, time: dateTime } = formatDateWithTime(entry.created);
+                const preview = truncateText(entry.raw_text, 80);
+
+                return `
+                    <div class="entry-row border-b border-gray-100 last:border-b-0 p-4 cursor-pointer fade-in"
+                         style="animation-delay: ${index * 20}ms"
+                         onclick="openEntry('${entry.id}')">
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="flex-1 min-w-0">
+                                <h3 class="font-medium text-gray-900 truncate">${escapeHtml(entry.title)}</h3>
+                                ${preview ? `<p class="text-sm text-gray-500 mt-1 truncate">${escapeHtml(preview)}</p>` : ''}
+                                <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                                    <span class="status-pill px-2 py-0.5 text-xs font-medium rounded-full ${statusStyle.bg} ${statusStyle.text}">
+                                        ${entry.status}
+                                    </span>
+                                    <span class="px-2 py-0.5 text-xs font-medium rounded-full ${typeStyle.bg} ${typeStyle.text}">
+                                        ${entry.type}
+                                    </span>
+                                    ${entry.domain ? `<span class="text-xs text-gray-400">${entry.domain}</span>` : ''}
+                                    ${entry.project ? `<span class="px-2 py-0.5 text-xs font-medium rounded-full bg-emerald-100 text-emerald-700">${escapeHtml(entry.project)}</span>` : ''}
+                                </div>
+                            </div>
+                            <div class="text-xs text-gray-400 whitespace-nowrap text-right">
+                                <div>${dateRelative}</div>
+                                <div class="text-gray-300">${dateTime}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderDomainFilters() {
+            const container = document.getElementById('domainFilters');
+            if (domains.size === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            const allDomains = ['all', ...Array.from(domains).sort()];
+            container.innerHTML = allDomains.map(domain => {
+                const isActive = domain === currentDomainFilter;
+                const label = domain === 'all' ? 'All domains' : domain;
+                return `
+                    <button onclick="setDomainFilter('${domain}')"
+                            data-domain="${domain}"
+                            class="domain-filter-btn px-2.5 py-1 text-xs font-medium rounded-lg transition-colors ${isActive ? 'bg-gray-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}">
+                        ${label}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function updateEntryCount() {
+            const count = document.getElementById('entryCount');
+            // Count filtered entries, not total
+            let filtered = entries;
+            if (currentStatusFilter !== 'all') {
+                filtered = filtered.filter(e => e.status === currentStatusFilter);
+            }
+            if (currentDomainFilter !== 'all') {
+                filtered = filtered.filter(e => e.domain === currentDomainFilter);
+            }
+            count.textContent = `${filtered.length} ${filtered.length === 1 ? 'entry' : 'entries'}`;
+        }
+
+        // Filter handlers
+        function setStatusFilter(status) {
+            currentStatusFilter = status;
+            currentSearchQuery = '';
+            document.getElementById('searchInput').value = '';
+
+            // Save filter to localStorage
+            localStorage.setItem('brainDashboardStatusFilter', status);
+
+            // Update button styles
+            updateStatusFilterUI();
+
+            fetchEntries();
+        }
+
+        function updateStatusFilterUI() {
+            document.querySelectorAll('.status-filter-btn').forEach(btn => {
+                const btnStatus = btn.dataset.status;
+                if (btnStatus === currentStatusFilter) {
+                    btn.classList.remove('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+                    btn.classList.add('bg-gray-900', 'text-white');
+                } else {
+                    btn.classList.remove('bg-gray-900', 'text-white');
+                    btn.classList.add('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+                }
+            });
+        }
+
+        function setDomainFilter(domain) {
+            currentDomainFilter = domain;
+
+            // Update button styles
+            document.querySelectorAll('.domain-filter-btn').forEach(btn => {
+                const btnDomain = btn.dataset.domain;
+                if (btnDomain === domain) {
+                    btn.classList.remove('bg-gray-100', 'text-gray-600', 'hover:bg-gray-200');
+                    btn.classList.add('bg-gray-700', 'text-white');
+                } else {
+                    btn.classList.remove('bg-gray-700', 'text-white');
+                    btn.classList.add('bg-gray-100', 'text-gray-600', 'hover:bg-gray-200');
+                }
+            });
+
+            if (currentSearchQuery) {
+                // Just re-render with client-side filter
+                renderEntries();
+            } else {
+                fetchEntries();
+            }
+        }
+
+        // Search handler
+        function handleSearch(event) {
+            clearTimeout(searchTimeout);
+            const query = event.target.value.trim();
+
+            if (query.length === 0) {
+                currentSearchQuery = '';
+                fetchEntries();
+                return;
+            }
+
+            // Debounce search
+            searchTimeout = setTimeout(() => {
+                currentSearchQuery = query;
+                // Reset status filter on search
+                currentStatusFilter = 'all';
+                document.querySelectorAll('.status-filter-btn').forEach(btn => {
+                    if (btn.dataset.status === 'all') {
+                        btn.classList.remove('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+                        btn.classList.add('bg-gray-900', 'text-white');
+                    } else {
+                        btn.classList.remove('bg-gray-900', 'text-white');
+                        btn.classList.add('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+                    }
+                });
+                fetchEntries();
+            }, 300);
+        }
+
+        // Entry detail modal
+        async function openEntry(id) {
+            try {
+                const response = await fetch(`${API_BASE}/brain-get?id=${id}`);
+                if (!response.ok) throw new Error('Failed to load entry');
+
+                selectedEntry = await response.json();
+
+                // Populate modal
+                document.getElementById('modalTitle').textContent = selectedEntry.title;
+                document.getElementById('modalRawText').textContent = selectedEntry.raw_text || 'No content available';
+                document.getElementById('modalDate').textContent = formatDateTime(selectedEntry.created);
+
+                // Type badge
+                const typeEl = document.getElementById('modalType');
+                const typeStyle = typeColors[selectedEntry.type] || { bg: 'bg-gray-100', text: 'text-gray-600' };
+                typeEl.className = `px-2 py-0.5 text-xs font-medium rounded-full ${typeStyle.bg} ${typeStyle.text}`;
+                typeEl.textContent = selectedEntry.type;
+
+                // Domain badge
+                const domainEl = document.getElementById('modalDomain');
+                domainEl.textContent = selectedEntry.domain || 'uncategorized';
+
+                // Project badge
+                const projectEl = document.getElementById('modalProject');
+                if (selectedEntry.project) {
+                    projectEl.textContent = selectedEntry.project;
+                    projectEl.classList.remove('hidden');
+                } else {
+                    projectEl.classList.add('hidden');
+                }
+
+                // Source and confidence in header
+                const sourceEl = document.getElementById('modalSource');
+                if (selectedEntry.source) {
+                    sourceEl.textContent = `Source: ${selectedEntry.source}`;
+                    sourceEl.classList.remove('hidden');
+                } else {
+                    sourceEl.classList.add('hidden');
+                }
+
+                const confidenceEl = document.getElementById('modalConfidence');
+                if (selectedEntry.confidence) {
+                    confidenceEl.textContent = `${Math.round(selectedEntry.confidence * 100)}%`;
+                    confidenceEl.classList.remove('hidden');
+                } else {
+                    confidenceEl.classList.add('hidden');
+                }
+
+                // Project input
+                const projectInput = document.getElementById('projectSearchInput');
+                projectInput.value = selectedEntry.project || '';
+                document.getElementById('newProjectFlag').classList.add('hidden');
+                document.getElementById('projectDropdown').classList.add('hidden');
+
+                // Metadata (only tags and category - source/confidence now in header)
+                const metaEl = document.getElementById('modalMeta');
+                const metaItems = [
+                    { label: 'Tags', value: selectedEntry.tags },
+                    { label: 'Category', value: selectedEntry.category }
+                ].filter(m => m.value);
+
+                if (metaItems.length > 0) {
+                    metaEl.classList.remove('hidden');
+                    metaEl.innerHTML = metaItems.map(m => `
+                        <div>
+                            <span class="text-xs text-gray-400">${m.label}</span>
+                            <p class="text-sm text-gray-700 mt-0.5">${escapeHtml(String(m.value))}</p>
+                        </div>
+                    `).join('');
+                } else {
+                    metaEl.classList.add('hidden');
+                }
+
+                // Reset edit states
+                document.getElementById('titleDisplaySection').classList.remove('hidden');
+                document.getElementById('titleEditSection').classList.add('hidden');
+                document.getElementById('rawTextDisplaySection').classList.remove('hidden');
+                document.getElementById('rawTextEditSection').classList.add('hidden');
+                editingTitle = false;
+                editingRawText = false;
+
+                // Status and domain buttons
+                renderStatusButtons();
+                renderDomainButtons();
+
+                // Show modal
+                const modal = document.getElementById('detailModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.body.style.overflow = 'hidden';
+
+            } catch (error) {
+                console.error('Failed to open entry:', error);
+                alert('Failed to load entry details');
+            }
+        }
+
+        function renderStatusButtons() {
+            const container = document.getElementById('statusButtons');
+            const statuses = ['inbox', 'triaged', 'developing', 'graduated', 'archived'];
+
+            container.innerHTML = statuses.map(status => {
+                const style = statusColors[status];
+                const isActive = selectedEntry.status === status;
+                return `
+                    <button onclick="changeStatus('${status}')"
+                            class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${isActive ? style.bg + ' ' + style.text + ' ring-2 ring-offset-1 ring-gray-300' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}">
+                        ${status}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        async function changeStatus(newStatus) {
+            if (!selectedEntry || selectedEntry.status === newStatus) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/brain-update?id=${selectedEntry.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: newStatus })
+                });
+
+                if (!response.ok) throw new Error('Failed to update status');
+
+                selectedEntry.status = newStatus;
+                renderStatusButtons();
+
+                // Update entry in list (don't remove - let render filter)
+                const entryIndex = entries.findIndex(e => e.id === selectedEntry.id);
+                if (entryIndex >= 0) {
+                    entries[entryIndex].status = newStatus;
+                }
+
+                renderEntries();
+                updateEntryCount();
+
+            } catch (error) {
+                console.error('Failed to change status:', error);
+                alert('Failed to update status');
+            }
+        }
+
+        function renderDomainButtons() {
+            const container = document.getElementById('domainButtons');
+            const knownDomains = Array.from(domains).sort();
+
+            container.innerHTML = knownDomains.map(domain => {
+                const isActive = selectedEntry.domain === domain;
+                return `
+                    <button onclick="changeDomain('${domain}')"
+                            class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${isActive ? 'bg-gray-700 text-white ring-2 ring-offset-1 ring-gray-300' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}">
+                        ${domain}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        async function changeDomain(newDomain) {
+            if (!selectedEntry || selectedEntry.domain === newDomain) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/brain-update?id=${selectedEntry.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ domain: newDomain })
+                });
+
+                if (!response.ok) throw new Error('Failed to update domain');
+
+                const oldDomain = selectedEntry.domain;
+                selectedEntry.domain = newDomain;
+                renderDomainButtons();
+
+                // Update domain badge in modal
+                document.getElementById('modalDomain').textContent = newDomain;
+
+                // Update entry in list
+                const entryIndex = entries.findIndex(e => e.id === selectedEntry.id);
+                if (entryIndex >= 0) {
+                    entries[entryIndex].domain = newDomain;
+                }
+
+                // Add new domain to set if not present
+                domains.add(newDomain);
+
+                renderEntries();
+
+            } catch (error) {
+                console.error('Failed to change domain:', error);
+                alert('Failed to update domain');
+            }
+        }
+
+        // Edit title/raw_text functions
+        let editingTitle = false;
+        let editingRawText = false;
+
+        function toggleTitleEdit() {
+            const displaySection = document.getElementById('titleDisplaySection');
+            const editSection = document.getElementById('titleEditSection');
+            const titleInput = document.getElementById('modalTitleInput');
+
+            editingTitle = true;
+            titleInput.value = selectedEntry.title || '';
+            displaySection.classList.add('hidden');
+            editSection.classList.remove('hidden');
+            titleInput.focus();
+            titleInput.select();
+
+            // Handle Enter key to save, Escape to cancel
+            titleInput.onkeydown = (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    saveTitle();
+                } else if (e.key === 'Escape') {
+                    cancelTitleEdit();
+                }
+            };
+        }
+
+        function cancelTitleEdit() {
+            const displaySection = document.getElementById('titleDisplaySection');
+            const editSection = document.getElementById('titleEditSection');
+
+            editingTitle = false;
+            displaySection.classList.remove('hidden');
+            editSection.classList.add('hidden');
+        }
+
+        async function saveTitle() {
+            const titleInput = document.getElementById('modalTitleInput');
+            const newTitle = titleInput.value.trim();
+
+            if (!newTitle) {
+                alert('Title cannot be empty');
+                return;
+            }
+
+            if (newTitle === selectedEntry.title) {
+                cancelTitleEdit();
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/brain-update?id=${selectedEntry.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title: newTitle })
+                });
+
+                if (!response.ok) throw new Error('Failed to update title');
+
+                selectedEntry.title = newTitle;
+                document.getElementById('modalTitle').textContent = newTitle;
+
+                // Update entry in list
+                const entryIndex = entries.findIndex(e => e.id === selectedEntry.id);
+                if (entryIndex >= 0) {
+                    entries[entryIndex].title = newTitle;
+                    renderEntries();
+                }
+
+                cancelTitleEdit();
+
+            } catch (error) {
+                console.error('Failed to save title:', error);
+                alert('Failed to save title');
+            }
+        }
+
+        function toggleRawTextEdit() {
+            const displaySection = document.getElementById('rawTextDisplaySection');
+            const editSection = document.getElementById('rawTextEditSection');
+            const rawTextInput = document.getElementById('modalRawTextInput');
+
+            editingRawText = true;
+            rawTextInput.value = selectedEntry.raw_text || '';
+            displaySection.classList.add('hidden');
+            editSection.classList.remove('hidden');
+            rawTextInput.focus();
+
+            // Handle Escape key to cancel
+            rawTextInput.onkeydown = (e) => {
+                if (e.key === 'Escape') {
+                    cancelRawTextEdit();
+                }
+            };
+        }
+
+        function cancelRawTextEdit() {
+            const displaySection = document.getElementById('rawTextDisplaySection');
+            const editSection = document.getElementById('rawTextEditSection');
+
+            editingRawText = false;
+            displaySection.classList.remove('hidden');
+            editSection.classList.add('hidden');
+        }
+
+        async function saveRawText() {
+            const rawTextInput = document.getElementById('modalRawTextInput');
+            const newRawText = rawTextInput.value.trim();
+
+            if (newRawText === selectedEntry.raw_text) {
+                cancelRawTextEdit();
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/brain-update?id=${selectedEntry.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ raw_text: newRawText })
+                });
+
+                if (!response.ok) throw new Error('Failed to update raw text');
+
+                selectedEntry.raw_text = newRawText;
+                document.getElementById('modalRawText').textContent = newRawText || 'No content available';
+
+                // Update entry in list (for preview)
+                const entryIndex = entries.findIndex(e => e.id === selectedEntry.id);
+                if (entryIndex >= 0) {
+                    entries[entryIndex].raw_text = newRawText;
+                    renderEntries();
+                }
+
+                cancelRawTextEdit();
+
+            } catch (error) {
+                console.error('Failed to save raw text:', error);
+                alert('Failed to save raw text');
+            }
+        }
+
+        // Project dropdown functions
+        function showProjectDropdown() {
+            const input = document.getElementById('projectSearchInput');
+            renderProjectDropdown(input.value.trim());
+            document.getElementById('projectDropdown').classList.remove('hidden');
+        }
+
+        function hideProjectDropdown() {
+            document.getElementById('projectDropdown').classList.add('hidden');
+        }
+
+        function handleProjectInputBlur(event) {
+            // Delay hiding to allow click on dropdown options to register
+            setTimeout(() => {
+                hideProjectDropdown();
+            }, 150);
+        }
+
+        function renderProjectDropdown(filter = '') {
+            const dropdown = document.getElementById('projectDropdown');
+            const searchTerm = filter.toLowerCase();
+            const filteredProjects = Array.from(projects)
+                .filter(p => p.toLowerCase().includes(searchTerm))
+                .sort();
+
+            const isNewProject = filter && !projects.has(filter);
+
+            let html = '';
+
+            // "No project" option
+            html += `
+                <div class="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm text-gray-500" onclick="selectProject('')">
+                    No project
+                </div>
+            `;
+
+            // Filtered existing projects
+            filteredProjects.forEach(project => {
+                html += `
+                    <div class="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm" onclick="selectProject('${escapeHtml(project)}')">
+                        ${escapeHtml(project)}
+                    </div>
+                `;
+            });
+
+            // "Request new project" option if typing something new
+            if (isNewProject && filter.length > 0) {
+                html += `
+                    <div class="px-3 py-2 hover:bg-amber-100 cursor-pointer text-sm border-t border-gray-100 bg-amber-50" onclick="selectNewProject('${escapeHtml(filter)}')">
+                        <span class="text-amber-700">+ Request new project: </span>
+                        <span class="font-medium text-amber-800">"${escapeHtml(filter)}"</span>
+                    </div>
+                `;
+            }
+
+            dropdown.innerHTML = html;
+        }
+
+        function filterProjects() {
+            const input = document.getElementById('projectSearchInput');
+            const value = input.value.trim();
+            renderProjectDropdown(value);
+
+            // Show/hide new project flag
+            const isNewProject = value && !projects.has(value);
+            document.getElementById('newProjectFlag').classList.toggle('hidden', !isNewProject);
+        }
+
+        function selectProject(project) {
+            document.getElementById('projectSearchInput').value = project;
+            hideProjectDropdown();
+            document.getElementById('newProjectFlag').classList.add('hidden');
+        }
+
+        function selectNewProject(project) {
+            document.getElementById('projectSearchInput').value = project;
+            hideProjectDropdown();
+            document.getElementById('newProjectFlag').classList.remove('hidden');
+        }
+
+        async function updateProject() {
+            if (!selectedEntry) return;
+
+            const newProject = document.getElementById('projectSearchInput').value.trim();
+            const isNewProjectRequest = newProject && !projects.has(newProject);
+
+            // Build update payload
+            const updateData = { project: newProject };
+            if (isNewProjectRequest) {
+                updateData.new_project_request = true;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/brain-update?id=${selectedEntry.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updateData)
+                });
+
+                if (!response.ok) throw new Error('Failed to update project');
+
+                selectedEntry.project = newProject;
+
+                // Add to projects set if new
+                if (newProject) {
+                    projects.add(newProject);
+                }
+
+                // Update project badge
+                const projectEl = document.getElementById('modalProject');
+                if (newProject) {
+                    projectEl.textContent = newProject;
+                    projectEl.classList.remove('hidden');
+                } else {
+                    projectEl.classList.add('hidden');
+                }
+
+                // Update entry in list
+                const entryIndex = entries.findIndex(e => e.id === selectedEntry.id);
+                if (entryIndex >= 0) {
+                    entries[entryIndex].project = newProject;
+                    renderEntries();
+                }
+
+                // Hide the new project flag after successful update
+                document.getElementById('newProjectFlag').classList.add('hidden');
+
+            } catch (error) {
+                console.error('Failed to update project:', error);
+                alert('Failed to update project');
+            }
+        }
+
+        // Close dropdown when clicking outside (backup for edge cases)
+        document.getElementById('detailModal').addEventListener('click', (e) => {
+            const dropdown = document.getElementById('projectDropdown');
+            const input = document.getElementById('projectSearchInput');
+            if (dropdown && input && !dropdown.contains(e.target) && e.target !== input) {
+                hideProjectDropdown();
+            }
+        });
+
+        async function deleteEntry() {
+            if (!selectedEntry) return;
+
+            if (!confirm(`Are you sure you want to delete this entry?\n\n"${selectedEntry.title}"\n\nThis action cannot be undone.`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/brain-delete?id=${selectedEntry.id}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) throw new Error('Failed to delete entry');
+
+                // Remove from entries array
+                const entryIndex = entries.findIndex(e => e.id === selectedEntry.id);
+                if (entryIndex >= 0) {
+                    entries.splice(entryIndex, 1);
+                }
+
+                // Close modal and refresh UI
+                closeModal();
+                renderEntries();
+                updateEntryCount();
+
+            } catch (error) {
+                console.error('Failed to delete entry:', error);
+                alert('Failed to delete entry');
+            }
+        }
+
+        function closeModal(event) {
+            if (event && event.target !== event.currentTarget) return;
+
+            // Reset edit states
+            if (editingTitle) cancelTitleEdit();
+            if (editingRawText) cancelRawTextEdit();
+
+            const modal = document.getElementById('detailModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.style.overflow = '';
+            selectedEntry = null;
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+            }
+        });
+
+        // UI helpers
+        function showLoading(show) {
+            document.getElementById('loadingState').classList.toggle('hidden', !show);
+            document.getElementById('entryList').classList.toggle('hidden', show);
+        }
+
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorState').classList.remove('hidden');
+            document.getElementById('entryList').classList.add('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('errorState').classList.add('hidden');
+        }
+
+        // Utilities
+        function formatDate(isoString) {
+            const date = new Date(isoString);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+            if (diffDays === 0) {
+                return 'Today';
+            } else if (diffDays === 1) {
+                return 'Yesterday';
+            } else if (diffDays < 7) {
+                return `${diffDays} days ago`;
+            } else {
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }
+        }
+
+        function formatDateTime(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit'
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatDateWithTime(isoString) {
+            const date = new Date(isoString);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+            let relative;
+            if (diffDays === 0) {
+                relative = 'Today';
+            } else if (diffDays === 1) {
+                relative = 'Yesterday';
+            } else if (diffDays < 7) {
+                relative = `${diffDays} days ago`;
+            } else {
+                relative = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }
+
+            const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+
+            return { relative, time };
+        }
+
+        function truncateText(text, maxLength) {
+            if (!text) return '';
+            if (text.length <= maxLength) return text;
+            return text.substring(0, maxLength).trim() + '...';
+        }
+    </script>
+</body>
+</html>
